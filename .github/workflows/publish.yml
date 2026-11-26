@@ -1,0 +1,110 @@
+# SPDX-FileCopyrightText: 2026 RiftWii contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Every night (and on every push to main): find the saves on GameBanana the
+# Wii can install with RiftWii's tools/save_list.py, check the catalogue with
+# the Wii's own parser, and deploy saves.json to GitHub Pages
+# (https://riftwii.github.io/saves/, served from riftwii.com/saves/).
+# No save is hosted here: every record points at its maker's GameBanana
+# download, pinned by its SHA-256 (docs/SAVES.md in RiftWii).
+# The repository's Settings > Pages source must be "GitHub Actions".
+name: publish
+
+on:
+  schedule:
+    - cron: "41 8 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  RIFTWII_REPO: KakarottoCake/Riftwii
+  # The saves support is on this branch until it is merged; then: main.
+  RIFTWII_REF: save-downloads
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out RiftWii
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.RIFTWII_REPO }}
+          ref: ${{ env.RIFTWII_REF }}
+          path: riftwii
+          persist-credentials: false
+
+      # The Wii's own catalogue parser, which checks every list first.
+      - name: Build save_list_check
+        run: |
+          sudo apt-get install -y -qq ninja-build zlib1g-dev
+          cmake -S riftwii -B build -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
+          cmake --build build --target save_list_check
+
+      - name: Restore what earlier runs learned
+        uses: actions/cache/restore@v4
+        with:
+          path: .save-cache
+          key: save-cache-${{ github.run_id }}
+          restore-keys: save-cache-
+
+      - name: Find the GameBanana saves
+        run: >
+          python3 -I riftwii/tools/save_list.py
+          --check-tool build/save_list_check
+          gamebanana --cache .save-cache gamebanana-out
+
+      - name: Save what this run learned
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .save-cache
+          key: save-cache-${{ github.run_id }}
+
+      # Only the Wii's catalogue is published; the evidence and the log of
+      # what was left out are kept as the run's artifact.
+      - name: Make the site
+        run: |
+          mkdir -p site
+          cp gamebanana-out/saves.json site/saves.json
+          build/save_list_check < site/saves.json
+
+      - name: Keep the evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: gamebanana-evidence
+          path: gamebanana-out
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
