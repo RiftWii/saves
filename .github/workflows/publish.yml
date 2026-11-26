@@ -48,10 +48,7 @@ jobs:
 
       # The Wii's own catalogue parser, which checks every list first.
       - name: Build save_list_check
-        run: |
-          sudo apt-get install -y -qq ninja-build zlib1g-dev
-          cmake -S riftwii -B build -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
-          cmake --build build --target save_list_check
+        run: sh scripts/build_save_list_check.sh riftwii "$RUNNER_TEMP/save_list_check"
 
       - name: Restore what earlier runs learned
         uses: actions/cache/restore@v4
@@ -63,7 +60,7 @@ jobs:
       - name: Find the GameBanana saves
         run: >
           python3 -I riftwii/tools/save_list.py
-          --check-tool build/save_list_check
+          --check-tool "$RUNNER_TEMP/save_list_check"
           gamebanana --cache .save-cache gamebanana-out
 
       - name: Save what this run learned
@@ -79,7 +76,7 @@ jobs:
         run: |
           mkdir -p site
           cp gamebanana-out/saves.json site/saves.json
-          build/save_list_check < site/saves.json
+          "$RUNNER_TEMP/save_list_check" < site/saves.json
 
       - name: Keep the evidence
         uses: actions/upload-artifact@v4
