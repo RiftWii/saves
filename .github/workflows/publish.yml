@@ -26,8 +26,7 @@ concurrency:
 
 env:
   RIFTWII_REPO: KakarottoCake/Riftwii
-  # The saves support is on this branch until it is merged; then: main.
-  RIFTWII_REF: save-downloads
+  RIFTWII_REF: main
 
 jobs:
   build:
