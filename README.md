@@ -22,4 +22,5 @@ rules: RiftWii's
 ## Leaving a save out
 
 If you made a save and don't want it in RiftWii's catalogue, open an issue
-with its GameBanana link and it will be left out.
+with its GameBanana link. Its id goes in `excluded.txt` and the next night's
+catalogue leaves it out.

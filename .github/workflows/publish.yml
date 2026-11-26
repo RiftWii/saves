@@ -61,7 +61,7 @@ jobs:
         run: >
           python3 -I riftwii/tools/save_list.py
           --check-tool "$RUNNER_TEMP/save_list_check"
-          gamebanana --cache .save-cache gamebanana-out
+          gamebanana --cache .save-cache --exclude excluded.txt gamebanana-out
 
       - name: Save what this run learned
         if: always()

@@ -1,0 +1,2 @@
+# GameBanana mod ids the catalogue leaves out, one per line ("# ..." is a comment).
+# Add a save here when its maker asks, with the date and the issue.
